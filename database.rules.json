@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "games": {
+      ".read": true,
+      "$code": {
+        ".write": true,
+        "zone": {
+          ".validate": "newData.val() == null || newData.hasChild('type')"
+        },
+        "players": {
+          "$uid": {
+            ".validate": "newData.hasChildren(['id', 'name', 'joinedAt'])"
+          }
+        }
+      }
+    },
+    "live": {
+      "$code": {
+        ".read": true,
+        "$uid": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['lat', 'lng', 'at'])"
+        }
+      }
+    },
+    "feed": {
+      "$code": {
+        ".read": true,
+        "$uid": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['lat', 'lng', 'at'])"
+        }
+      }
+    },
+    "pushTokens": {
+      "$uid": {
+        ".write": true
+      }
+    }
+  }
+}
