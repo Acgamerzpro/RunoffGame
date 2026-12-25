@@ -1,11 +1,10 @@
 import * as Location from 'expo-location';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type MapView from 'react-native-maps';
 import { FALLBACK_REGION, regionFor, zoneFramePoints, zoneIsValid } from '../lib/geo';
 import { colors, radii, space } from '../theme';
 import type { GeoPoint, MapRegion, Zone } from '../types';
-import { GameMap } from './GameMap';
+import { GameMap, type MapHandle } from './GameMap';
 import { Body, Button, Eyebrow, Muted } from './ui';
 
 type Mode = 'circle' | 'polygon';
@@ -25,7 +24,7 @@ export function ZoneEditor({ zone, onChange }: Props) {
   const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
 
-  const mapRef = useRef<MapView | null>(null);
+  const mapRef = useRef<MapHandle | null>(null);
   const initialRegionRef = useRef<MapRegion | null>(null);
   const initialRegion = initialRegionRef.current ?? FALLBACK_REGION;
   const zonePoints = useMemo(() => (zone ? zoneFramePoints(zone) : []), [zone]);

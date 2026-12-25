@@ -4,8 +4,8 @@ A real-world manhunt for up to 10 players. One Hunter, the rest Runners, one
 geographic zone you are not allowed to leave.
 
 Built with **React Native + Expo (SDK 58)**, **Expo Router**, **Firebase Realtime
-Database**, **Google Maps** (`react-native-maps`), **expo-location** (foreground and
-background), **expo-notifications** and **expo-audio**.
+Database**, **Leaflet + OpenStreetMap** tiles in a WebView (`react-native-webview`),
+**expo-location** (foreground and background), **expo-notifications** and **expo-audio**.
 
 ## The rules, as implemented
 
@@ -56,20 +56,16 @@ The hunt also ends when the last Runner is eliminated (Hunter wins) or when
 > `auth.uid`, and derive the player id from the auth uid instead of the local
 > device id (`src/state/SessionProvider.tsx`).
 
-### 2. Google Maps
+### 2. Map
 
-1. In Google Cloud, enable **Maps SDK for Android** (and **Maps SDK for iOS** if
-   you plan to ship on iOS).
-2. Create an API key, restrict it to your Android package (`com.runoff.game`) and
-   SHA-1, and to your iOS bundle id.
-3. Put it in `.env` as `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`.
+No map key is needed. The map (`src/components/GameMap.tsx`) is Leaflet 1.9.4
+(inlined in `src/components/leafletAssets.ts`) drawing the free CARTO dark tiles,
+which are built on OpenStreetMap data. Tiles load over the internet, so the phone
+needs a connection. The tile terms are light use with attribution, which the map
+shows; for a public release switch `TILE_URL` to your own tile host or provider.
 
-On Android the Google provider is used. On iOS this build deliberately falls back
-to Apple Maps in `src/components/GameMap.tsx` so the map works in Expo Go without
-a key; Apple Maps follows the app's dark appearance. To use Google Maps on iOS,
-set `provider={PROVIDER_GOOGLE}` unconditionally, keep the key in `app.config.js`
-(already wired through the `react-native-maps` config plugin) and use a
-development build.
+To try another provider, change `TILE_URL` and `TILE_ATTRIBUTION` in
+`src/components/GameMap.tsx`.
 
 ### 3. Environment
 
@@ -85,7 +81,6 @@ EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN
 EXPO_PUBLIC_FIREBASE_DATABASE_URL
 EXPO_PUBLIC_FIREBASE_PROJECT_ID
 EXPO_PUBLIC_FIREBASE_APP_ID
-EXPO_PUBLIC_GOOGLE_MAPS_API_KEY
 EXPO_PUBLIC_EAS_PROJECT_ID   # optional, only for Expo push tokens
 ```
 

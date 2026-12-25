@@ -80,18 +80,10 @@ module.exports = ({ config }) => ({
         enableRemoteNotifications: false,
       },
     ],
-    [
-      'react-native-maps',
-      {
-        androidGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-        iosGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-      },
-    ],
   ],
   extra: {
     ...(config.extra || {}),
     firebase,
-    googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     eas: {
       projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID || '',
     },

@@ -173,8 +173,7 @@ function SetupCard() {
         {'EXPO_PUBLIC_FIREBASE_API_KEY\n' +
           'EXPO_PUBLIC_FIREBASE_DATABASE_URL\n' +
           'EXPO_PUBLIC_FIREBASE_PROJECT_ID\n' +
-          'EXPO_PUBLIC_FIREBASE_APP_ID\n' +
-          'EXPO_PUBLIC_GOOGLE_MAPS_API_KEY'}
+          'EXPO_PUBLIC_FIREBASE_APP_ID'}
       </Muted>
       <Muted>See README.md for the full walkthrough.</Muted>
     </Card>

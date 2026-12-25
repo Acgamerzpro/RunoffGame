@@ -32,9 +32,9 @@ type Props = {
 };
 
 /**
- * Browser stand-in for the native map. `react-native-maps` has no web renderer,
- * so the web preview draws the zone and markers from the same data on a dark
- * grid, and keeps tap-to-place working for zone setup.
+ * Browser stand-in for the native map. The device map is a Leaflet WebView,
+ * which cannot run on web, so the web preview draws the zone and markers from
+ * the same data on a dark grid and keeps tap-to-place working for zone setup.
  */
 export function GameMap({ initialRegion, zone, markers = [], onPress, style }: Props) {
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -192,7 +192,7 @@ export function GameMap({ initialRegion, zone, markers = [], onPress, style }: P
         : null}
 
       <Text pointerEvents="none" style={styles.caption}>
-        WEB MAP PREVIEW · GOOGLE MAPS RENDERS ON DEVICE
+        WEB MAP PREVIEW
       </Text>
     </Pressable>
   );

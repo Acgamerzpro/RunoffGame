@@ -8,7 +8,6 @@ type Extra = {
     projectId?: string;
     appId?: string;
   };
-  googleMapsApiKey?: string;
   eas?: { projectId?: string };
 };
 
@@ -28,5 +27,3 @@ export const databaseURL = firebaseConfig.databaseURL.replace(/\/+$/, '');
 export const isFirebaseConfigured = /^https?:\/\/.+/.test(databaseURL);
 
 export const easProjectId = extra.eas?.projectId ?? '';
-
-export const googleMapsApiKey = extra.googleMapsApiKey ?? '';
