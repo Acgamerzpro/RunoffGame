@@ -36,7 +36,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [game, setGame] = useState<Game | null>(null);
   const [live, setLive] = useState<Record<string, LiveLocation>>({});
   const [feed, setFeed] = useState<Record<string, FeedEntry>>({});
-  const [loading, setLoading] = useState(Boolean(code));
+  // The code whose first snapshot has arrived. `loading` is derived from it so
+  // a new code counts as loading on the very first render, before effects run.
+  const [loadedCode, setLoadedCode] = useState<string | null>(null);
+  const loading = Boolean(code) && loadedCode !== code;
   const [error, setError] = useState<string | null>(null);
   const [revealedFor, setRevealedFor] = useState<string | null>(null);
 
@@ -45,24 +48,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setLive({});
     setFeed({});
     setError(null);
+    setLoadedCode(null);
 
     if (!code || !isFirebaseConfigured) {
-      setLoading(false);
       return;
     }
 
-    setLoading(true);
     const database = db();
     const unsubscribers = [
       onValue(
         ref(database, DB_PATHS.game(code)),
         (snapshot) => {
           setGame(snapshot.exists() ? (snapshot.val() as Game) : null);
-          setLoading(false);
+          setLoadedCode(code);
         },
         (err) => {
           setError(err.message);
-          setLoading(false);
+          setLoadedCode(code);
         },
       ),
       onValue(ref(database, DB_PATHS.live(code)), (snapshot) => {

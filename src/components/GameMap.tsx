@@ -51,10 +51,15 @@ type Props = {
   mapRef?: RefObject<MapHandle | null>;
 };
 
-// Free OpenStreetMap-based dark tiles. No API key, no account. Attribution is
-// shown on the map, as the tile terms require.
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTRIBUTION = '&copy; OpenStreetMap contributors &copy; CARTO';
+// Free Esri "Dark Gray Canvas" tiles. No API key, no account. The base layer
+// draws the map and the reference layer draws the labels on top. Attribution
+// is shown on the map, as the tile terms require.
+const TILE_BASE_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const TILE_LABEL_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+const TILE_ATTRIBUTION =
+  'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community';
 
 function zoomForRegion(region: MapRegion): number {
   const delta = Math.max(0.0005, region.longitudeDelta * 1.15);
@@ -72,8 +77,8 @@ function pageHtml(initialRegion: MapRegion): string {
 <style>
   html, body, #map { height: 100%; margin: 0; padding: 0; background: ${colors.bg}; }
   .leaflet-container { background: #0A0A0A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .leaflet-control-attribution { background: rgba(0, 0, 0, 0.55); color: #6F6F6F; font-size: 9px; }
-  .leaflet-control-attribution a { color: #9A9A9A; }
+  .leaflet-control-attribution { background: rgba(0, 0, 0, 0.72) !important; color: #8A8A8A !important; font-size: 8px !important; line-height: 1.3 !important; padding: 0 4px !important; }
+  .leaflet-control-attribution a { color: #A8A8A8 !important; }
   .mk { width: 110px; margin-left: -55px; margin-top: -8px; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
   .mk .dot { width: 16px; height: 16px; border-radius: 8px; border: 2px solid #000; box-sizing: border-box; }
   .mk .lbl { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; color: ${colors.text}; text-shadow: 0 0 3px #000, 0 0 3px #000; }
@@ -112,10 +117,13 @@ function pageHtml(initialRegion: MapRegion): string {
   });
   map.setView(${JSON.stringify(center)}, ${zoomForRegion(initialRegion)});
   map.attributionControl.setPrefix(false);
-  L.tileLayer(${JSON.stringify(TILE_URL)}, {
-    subdomains: 'abcd',
+  L.tileLayer(${JSON.stringify(TILE_BASE_URL)}, {
     maxZoom: 19,
     attribution: ${JSON.stringify(TILE_ATTRIBUTION)}
+  }).addTo(map);
+  L.tileLayer(${JSON.stringify(TILE_LABEL_URL)}, {
+    maxZoom: 19,
+    zIndex: 2
   }).addTo(map);
 
   var layer = L.layerGroup().addTo(map);
@@ -175,7 +183,7 @@ function pageHtml(initialRegion: MapRegion): string {
 }
 
 /**
- * Map view built on Leaflet + OpenStreetMap tiles inside a WebView, so the app
+ * Map view built on Leaflet + Esri tiles inside a WebView, so the app
  * needs no Google Maps key, no billing and no map native module.
  */
 export function GameMap({ initialRegion, zone, markers = [], onPress, style, mapRef }: Props) {

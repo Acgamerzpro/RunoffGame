@@ -55,6 +55,7 @@ export function usePlayerLocation({ code, playerId, role, status, enabled }: Arg
           return;
         }
         setPermission('granted');
+        setError(null);
 
         const lastKnown = await Location.getLastKnownPositionAsync({
           maxAge: 60_000,
@@ -71,6 +72,7 @@ export function usePlayerLocation({ code, playerId, role, status, enabled }: Arg
           (next) => {
             const pos = toPosition(next);
             setPosition(pos);
+            setError(null);
             void writeLive(code, playerId, roleRef.current, statusRef.current, pos).catch(
               () => undefined,
             );
@@ -100,5 +102,7 @@ export function usePlayerLocation({ code, playerId, role, status, enabled }: Arg
     };
   }, [enabled, code, playerId, role]);
 
-  return { position, permission, error };
+  // A failed watch still leaves a usable fix from the background task or the
+  // last known position, so only surface the error when there is no position.
+  return { position, permission, error: position ? null : error };
 }

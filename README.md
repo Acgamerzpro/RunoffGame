@@ -4,7 +4,7 @@ A real-world manhunt for up to 10 players. One Hunter, the rest Runners, one
 geographic zone you are not allowed to leave.
 
 Built with **React Native + Expo (SDK 58)**, **Expo Router**, **Firebase Realtime
-Database**, **Leaflet + OpenStreetMap** tiles in a WebView (`react-native-webview`),
+Database**, **Leaflet + Esri Dark Gray Canvas** tiles in a WebView (`react-native-webview`),
 **expo-location** (foreground and background), **expo-notifications** and **expo-audio**.
 
 ## The rules, as implemented
@@ -59,13 +59,14 @@ The hunt also ends when the last Runner is eliminated (Hunter wins) or when
 ### 2. Map
 
 No map key is needed. The map (`src/components/GameMap.tsx`) is Leaflet 1.9.4
-(inlined in `src/components/leafletAssets.ts`) drawing the free CARTO dark tiles,
-which are built on OpenStreetMap data. Tiles load over the internet, so the phone
-needs a connection. The tile terms are light use with attribution, which the map
-shows; for a public release switch `TILE_URL` to your own tile host or provider.
+(inlined in `src/components/leafletAssets.ts`) drawing the free Esri "Dark Gray
+Canvas" tiles (map and labels from OpenStreetMap data). Tiles load over the
+internet, so the phone needs a connection. The tile terms are light use with
+attribution, which the map shows; for a public release switch the tile URLs to
+your own tile host or provider.
 
-To try another provider, change `TILE_URL` and `TILE_ATTRIBUTION` in
-`src/components/GameMap.tsx`.
+To try another provider, change `TILE_BASE_URL`, `TILE_LABEL_URL` and
+`TILE_ATTRIBUTION` in `src/components/GameMap.tsx`.
 
 ### 3. Environment
 
