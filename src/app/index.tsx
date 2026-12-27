@@ -8,7 +8,6 @@ import {
   Divider,
   Field,
   Muted,
-  Pill,
   Screen,
 } from '../components/ui';
 import { isFirebaseConfigured } from '../config';
@@ -90,7 +89,6 @@ export default function HomeScreen() {
   return (
     <Screen scroll>
       <View style={styles.hero}>
-        <Pill label="Live manhunt" tone="hunter" />
         <Image
           source={require('../../assets/logo-light.png')}
           style={styles.logo}
