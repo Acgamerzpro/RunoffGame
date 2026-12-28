@@ -3,11 +3,18 @@ import { Platform } from 'react-native';
 import type { PlayerRole } from '../types';
 
 /**
- * Runoff's own BLE service. Every phone in a hunt advertises this UUID and
- * scans for it, so two phones in the same hunt find each other over Bluetooth
- * with no server and no user action.
+ * Runoff uses a different BLE service UUID per role. A hunter advertises the
+ * hunter UUID and scans for the runner UUID, and the other way round. This
+ * avoids reading the peer's local name, which Android may split between the
+ * primary advertisement and the scan response.
  */
-export const RUNOFF_SERVICE_UUID = '6f1c2a90-4a3b-4c5d-9e8f-0a1b2c3d4e5f';
+export const RUNOFF_HUNTER_SERVICE_UUID =
+  '6f1c2a90-4a3b-4c5d-9e8f-0a1b2c3d4e50';
+export const RUNOFF_RUNNER_SERVICE_UUID =
+  '6f1c2a90-4a3b-4c5d-9e8f-0a1b2c3d4e51';
+
+/** Kept for callers that only need one Runoff service UUID. */
+export const RUNOFF_SERVICE_UUID = RUNOFF_HUNTER_SERVICE_UUID;
 
 /** Bonjour service type for Apple Multipeer (Wi-Fi / AWDL) discovery on iOS. */
 const MULTIPEER_SERVICE = 'munim-mesh';
@@ -171,9 +178,18 @@ export async function startBleProximity({
         return;
       }
 
-      // Advertise as a Runoff phone of this role.
+      // Advertise as a Runoff phone of this role. Scan for the opposite role.
+      const advertiseUuid =
+        role === 'hunter'
+          ? RUNOFF_HUNTER_SERVICE_UUID
+          : RUNOFF_RUNNER_SERVICE_UUID;
+      const scanUuid =
+        role === 'hunter'
+          ? RUNOFF_RUNNER_SERVICE_UUID
+          : RUNOFF_HUNTER_SERVICE_UUID;
+
       Ble.startAdvertising({
-        serviceUUIDs: [RUNOFF_SERVICE_UUID],
+        serviceUUIDs: [advertiseUuid],
         localName: `${NAME_PREFIX}${role}`,
       });
       bleActive = true;
@@ -182,11 +198,8 @@ export async function startBleProximity({
         (devices) => {
           if (stopped) return;
           for (const device of devices) {
-            const name = device.localName || device.name || '';
-            const peerRole = roleFromName(name);
-            // Ignore phones of the same role and non-Runoff devices.
-            if (peerRole === role) continue;
-            if (!peerRole && !name.startsWith(NAME_PREFIX)) continue;
+            // The scan is filtered to the opposite role's UUID, so every
+            // result is a nearby Runoff phone we care about.
             touch(device.id, false);
           }
         },
@@ -194,7 +207,7 @@ export async function startBleProximity({
       );
 
       Ble.startScan({
-        serviceUUIDs: [RUNOFF_SERVICE_UUID],
+        serviceUUIDs: [scanUuid],
         allowDuplicates: true,
         scanMode: 'lowLatency',
       });

@@ -64,7 +64,7 @@ export function useQte({ enabled, player }: Args): QteStatus {
       cancelled = true;
       stop?.();
     };
-  }, [enabled, game, player.role]);
+  }, [enabled, game?.code, game?.status, player.role]);
 
   // Settle the QTE once both sides have reported.
   useEffect(() => {
