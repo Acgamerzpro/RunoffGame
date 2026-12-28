@@ -184,11 +184,9 @@ export default function LobbyScreen() {
 
       <Card title="House rules">
         <Body>
+          <Body style={styles.rule}>• The Hunter gets {game.settings.pingCount} pings.</Body>
           <Body style={styles.rule}>
-            • Staying near the other side for 15 seconds starts a quick-time event.
-          </Body>
-          <Body style={styles.rule}>
-            • Win the quick-time event to catch, or to slip away.
+            • A ping removes a Runner within {Math.round(game.settings.pingRadiusM)} m.
           </Body>
           <Body style={styles.rule}>
             • Runners report to the Hunter every {formatMinutes(game.settings.broadcastMinutes)}.

@@ -91,7 +91,7 @@ export default function SpectatorScreen() {
   const handleJoinHunt = () => {
     Alert.alert(
       'Join the Hunt?',
-      'You become a second Hunter. Stay near a Runner for 15 seconds to start a quick-time event.',
+      'You become a second Hunter. You get no pings; the original Hunter keeps theirs.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

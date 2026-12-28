@@ -26,18 +26,7 @@ module.exports = ({ config }) => ({
     supportsTablet: true,
     infoPlist: {
       ...(config.ios && config.ios.infoPlist ? config.ios.infoPlist : {}),
-      UIBackgroundModes: ['location', 'bluetooth-central', 'bluetooth-peripheral'],
-      NSBluetoothAlwaysUsageDescription:
-        'Runoff uses Bluetooth to detect nearby players during a hunt.',
-      NSBluetoothPeripheralUsageDescription:
-        'Runoff uses Bluetooth to detect nearby players during a hunt.',
-      NSLocalNetworkUsageDescription:
-        'Runoff uses the local network to detect nearby players.',
-      NSBonjourServices: [
-        '_munim-mesh._tcp',
-        '_munim-mesh._udp',
-        '_munimbluetooth._tcp',
-      ],
+      UIBackgroundModes: ['location'],
     },
   },
   android: {
@@ -51,23 +40,12 @@ module.exports = ({ config }) => ({
       'FOREGROUND_SERVICE_LOCATION',
       'POST_NOTIFICATIONS',
       'VIBRATE',
-      'BLUETOOTH',
-      'BLUETOOTH_ADMIN',
-      'BLUETOOTH_SCAN',
-      'BLUETOOTH_CONNECT',
-      'BLUETOOTH_ADVERTISE',
     ],
   },
   plugins: [
     'expo-router',
     'expo-asset',
     'expo-audio',
-    [
-      'munim-bluetooth',
-      {
-        androidBluetoothPermissions: ['scan', 'connect', 'advertise'],
-      },
-    ],
     [
       'expo-location',
       {

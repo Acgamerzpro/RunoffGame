@@ -71,6 +71,10 @@ export default function EndScreen() {
         <View style={styles.statsRow}>
           <Stat label="Caught" value={`${caught}/${runners.length}`} />
           <Stat label="Length" value={formatClock(duration)} />
+          <Stat
+            label="Pings used"
+            value={`${game.pings?.used ?? 0}/${game.settings.pingCount}`}
+          />
         </View>
       </Card>
 
@@ -89,7 +93,7 @@ export default function EndScreen() {
                 : entry.status === 'eliminated'
                   ? entry.eliminationReason === 'boundary'
                     ? 'left the zone'
-                    : 'lost the quick-time event'
+                    : 'caught by a ping'
                   : 'survived'
             }
           />
