@@ -47,8 +47,8 @@ export default function RevealScreen() {
         {isHunter ? (
           <Body>
             <Body style={styles.line}>
-              • Three pings, one chance each. A ping takes out anyone within{' '}
-              {Math.round(game.settings.pingRadiusM)} m.
+              • Stay within Bluetooth range of a Runner for 15 seconds to start
+              a quick-time event. Win it and they are out.
             </Body>
             <Body style={styles.line}>
               • Runners check in every{' '}
@@ -79,8 +79,8 @@ export default function RevealScreen() {
               phone.
             </Body>
             <Body style={styles.line}>
-              • Three pings are out there. Once they are spent, you are safe from
-              them.
+              • If a Hunter stays close for 15 seconds, a quick-time event
+              starts. Win it to slip away. Lose it and you are out.
             </Body>
           </Body>
         )}

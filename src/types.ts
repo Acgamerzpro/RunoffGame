@@ -13,7 +13,7 @@ export type Zone = CircleZone | PolygonZone;
 
 export type PlayerRole = 'hunter' | 'runner';
 export type PlayerStatus = 'active' | 'eliminated';
-export type EliminationReason = 'ping' | 'boundary';
+export type EliminationReason = 'boundary' | 'qte';
 
 export type Player = {
   id: string;
@@ -29,10 +29,6 @@ export type Player = {
 };
 
 export type GameSettings = {
-  /** Pings the Hunter gets for the whole hunt. */
-  pingCount: number;
-  /** A ping eliminates an active Runner within this many metres. */
-  pingRadiusM: number;
   /** "Close proximity" distance for the runner warning. */
   proximityM: number;
   /** Continuous minutes of proximity before the runner's phone warns. */
@@ -44,15 +40,6 @@ export type GameSettings = {
   /** Round length. Runners survive if time runs out. */
   durationMinutes: number;
   maxPlayers: number;
-};
-
-export type PingRecord = {
-  at: number;
-  by: string;
-  lat: number;
-  lng: number;
-  hitId: string | null;
-  distanceM: number | null;
 };
 
 export type GameStatus = 'lobby' | 'active' | 'ended';
@@ -77,7 +64,11 @@ export type Game = {
   hunterId: string | null;
   settings: GameSettings;
   players: Record<string, Player>;
-  pings: { used: number; log?: Record<string, PingRecord> };
+  qte?: {
+    triggeredAt: number;
+    results?: Record<string, 'win' | 'lose'>;
+    resolved?: boolean;
+  };
   events?: Record<string, GameEvent>;
 };
 

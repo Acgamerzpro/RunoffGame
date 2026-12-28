@@ -13,9 +13,10 @@ Database**, **Leaflet + Esri Dark Gray Canvas** tiles in a WebView (`react-nativ
 | --- | --- |
 | One Hunter, the rest Runners | Roles are drawn on the host's phone when the hunt starts and written to the database. |
 | Runners' live location reaches the Hunter every 10 minutes | Each Runner writes a snapshot to `feed/{code}/{runnerId}` on arrival and then at most once per `broadcastMinutes`. The Hunter's map only shows those snapshots, so the Hunter never sees a Runner's live position. |
-| Hunter has 3 pings | Stored as `pings/used`, incremented in a transaction so a double tap cannot spend two. A ping eliminates the nearest active Runner within `pingRadiusM` (default 80 m) and is spent either way. |
+| Hunter and Runner near each other start a quick-time event | Every active phone advertises and scans over Bluetooth Low Energy (`munim-bluetooth`, service `6f1c2a90-4a3b-4c5d-9e8f-0a1b2c3d4e5f`, local name `runoff-{hunter\|runner}`). On iOS it also discovers the other side over Wi-Fi with Apple Multipeer Connectivity (`munim-mesh`). When the opposite role has been near for 15 continuous seconds, the phone writes `qte/triggeredAt` in a transaction. Both phones then show a closing-heart timing tap. |
+| Quick-time event result | Each phone writes `qte/results/{playerId}` (`win` or `lose`). Once the Hunter and a Runner both report, the Hunter's phone settles it: Runner wins → the Runner escapes; Hunter wins → the Runner is eliminated (`eliminationReason: 'qte'`). A missed tap counts as `lose`. |
 | Close proximity for 5 continuous minutes plays a faint warning on the Runner's phone | The Runner compares its own position to the Hunter's live position every 5 s. Five uninterrupted minutes inside `proximityM` (default 30 m, reset with hysteresis at 1.5×) plays a soft cue at 30 % volume plus a notification. |
-| Eliminated Runners spectate or switch to Hunter | Eliminated players land on the spectator screen and can "Join the Hunt" as a second Hunter. The original Hunter keeps the only pings, so a late Hunter cannot break the game. |
+| Eliminated Runners spectate or switch to Hunter | Eliminated players land on the spectator screen and can "Join the Hunt" as a second Hunter, who can also start quick-time events. |
 | Crossing the boundary warns, leaving eliminates | Crossing shows a red warning and starts a countdown (`boundaryGraceSec`, default 20 s). Getting back inside clears it; staying out eliminates you. This grace period is an interpretation of "triggers a warning; leaving it eliminates you" — see below. |
 
 The hunt also ends when the last Runner is eliminated (Hunter wins) or when
@@ -23,10 +24,14 @@ The hunt also ends when the last Runner is eliminated (Hunter wins) or when
 
 ### Choices worth knowing
 
-- **Ping accuracy.** A ping needs current positions to decide who is "within X
-  meters". Runners therefore keep publishing to `live/`, but the Hunter's UI never
-  renders that data — only the 10-minute `feed/` snapshots. Live data is used
-  solely to resolve the ping and to feed the proximity warning.
+- **Live positions are hidden from the Hunter.** Runners keep publishing to
+  `live/`, but the Hunter's UI never renders that data — only the 10-minute
+  `feed/` snapshots. Live data is used only to feed the Runner's distance-based
+  proximity warning.
+- **Nearby detection needs a custom build.** Bluetooth and Wi-Fi discovery come
+  from the native `munim-bluetooth` module, so it does not run in Expo Go. iOS
+  needs Local Network access for the Wi-Fi channel. Android has no Wi-Fi peer
+  discovery in this module, so it uses Bluetooth only.
 - **Hunter location is shared live.** That is what lets a Runner's phone know it
   has been in contact for five minutes; it is also what makes the chase feel real.
 - **Boundary grace period.** "Leaving it eliminates you" is enforced after a short,
@@ -110,7 +115,7 @@ npx expo run:android     # or: eas build --profile development --platform androi
 | `/` | Home / lobby entry: name, host a hunt, join by five-character code |
 | `/lobby` | Lobby: share code, draw the zone (host), see who is in, start |
 | `/reveal` | Role reveal: HUNTER or RUNNER, what it means |
-| `/game` | Map: Hunter UI (pings, 10-minute reports) or Runner UI (zone, proximity) |
+| `/game` | Map: Hunter UI (10-minute reports) or Runner UI (zone, proximity); both run nearby detection and the quick-time event overlay |
 | `/spectator` | Spectator: live map of everyone, final actions |
 | `/end` | End screen: winner, caught count, length, standings |
 
@@ -127,14 +132,14 @@ scripts/            Generates the faint proximity cue asset
 
 ## Notifications and push
 
-Local notifications (ping results, boundary warnings, proximity cue, eliminations)
+Local notifications (boundary warnings, proximity cue, eliminations)
 work without any extra setup. **Remote** push (waking a sleeping phone) needs an
 EAS project id plus a sender. `src/lib/notifications.ts` can register an Expo
 push token and store it at `pushTokens/{playerId}`, but the `expo-notifications`
 plugin in `app.config.js` has `enableRemoteNotifications: false`, so no APNs key
 is required to build. Flip that flag to `true`, set
 `EXPO_PUBLIC_EAS_PROJECT_ID`, and add a Cloud Function (or any small server)
-that listens for ping and elimination events and posts to
+that listens for quick-time and elimination events and posts to
 `https://exp.host/--/api/v2/push/send`.
 
 ## Checks

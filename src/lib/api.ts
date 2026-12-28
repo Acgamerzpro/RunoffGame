@@ -9,13 +9,10 @@ import {
   update,
 } from 'firebase/database';
 import { db, DB_PATHS } from '../firebase';
-import { haversineMeters, toGeoPoint } from './geo';
 import type {
   Game,
   GameEvent,
   GameSettings,
-  GeoPoint,
-  LiveLocation,
   Player,
   PlayerRole,
   PlayerStatus,
@@ -25,8 +22,6 @@ import type {
 } from '../types';
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  pingCount: 3,
-  pingRadiusM: 80,
   proximityM: 30,
   proximityMinutes: 5,
   boundaryGraceSec: 20,
@@ -34,10 +29,6 @@ export const DEFAULT_SETTINGS: GameSettings = {
   durationMinutes: 60,
   maxPlayers: 10,
 };
-
-function toPosition(position: Position): GeoPoint {
-  return toGeoPoint(position);
-}
 
 async function pushEvent(
   code: string,
@@ -81,7 +72,6 @@ export async function createGame(input: {
     hunterId: null,
     settings: { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) },
     players: { [input.hostId]: host },
-    pings: { used: 0 },
   });
 }
 
@@ -170,12 +160,15 @@ export async function broadcastFeed(
 export async function eliminateRunner(
   code: string,
   runner: Player,
-  reason: 'ping' | 'boundary',
+  reason: 'boundary' | 'qte',
   by: string | null = null,
-  distanceM: number | null = null,
 ): Promise<void> {
+  const claim = await runTransaction(
+    ref(db(), `${DB_PATHS.game(code)}/players/${runner.id}/status`),
+    (current) => (current === 'active' ? 'eliminated' : undefined),
+  );
+  if (!claim.committed) return;
   await update(ref(db(), `${DB_PATHS.game(code)}/players/${runner.id}`), {
-    status: 'eliminated',
     eliminatedAt: Date.now(),
     eliminatedBy: by,
     eliminationReason: reason,
@@ -184,75 +177,73 @@ export async function eliminateRunner(
     type: 'elimination',
     playerId: runner.id,
     text:
-      reason === 'ping'
-        ? `${runner.name} was caught by a ping${
-            distanceM != null ? ` (${Math.round(distanceM)} m)` : ''
-          }.`
+      reason === 'qte'
+        ? `${runner.name} lost the quick-time event.`
         : `${runner.name} left the zone.`,
   });
 }
 
-export type PingResult = {
-  hit: Player | null;
-  distanceM: number | null;
-  pingsLeft: number;
+export type QteState = {
+  triggeredAt: number;
+  results?: Record<string, 'win' | 'lose'>;
+  resolved?: boolean;
 };
 
-export async function firePing(params: {
-  code: string;
-  hunterId: string;
-  hunterName: string;
-  position: Position;
-  players: Record<string, Player>;
-  live: Record<string, LiveLocation>;
-  settings: GameSettings;
-}): Promise<PingResult> {
-  const { code, hunterId, position, settings } = params;
-  const pingsRef = ref(db(), `${DB_PATHS.game(code)}/pings/used`);
-
-  const transaction = await runTransaction(pingsRef, (current) => {
-    const used = typeof current === 'number' ? current : 0;
-    if (used >= settings.pingCount) return;
-    return used + 1;
+/** Starts the QTE for the whole hunt. Safe to call from both phones. */
+export async function triggerQte(code: string): Promise<void> {
+  const claim = await runTransaction(ref(db(), `${DB_PATHS.game(code)}/qte`), (current) => {
+    if (current) return;
+    return { triggeredAt: Date.now() };
   });
-  if (!transaction.committed) throw new Error('No pings left.');
-  const used = typeof transaction.snapshot.val() === 'number' ? (transaction.snapshot.val() as number) : settings.pingCount;
-
-  const hunterPoint = toPosition(position);
-  let best: { player: Player; distanceM: number } | null = null;
-
-  for (const player of Object.values(params.players)) {
-    if (player.role !== 'runner' || player.status !== 'active') continue;
-    const live = params.live[player.id];
-    if (!live) continue;
-    const distanceM = haversineMeters(hunterPoint, { lat: live.lat, lng: live.lng });
-    if (distanceM > settings.pingRadiusM) continue;
-    if (!best || distanceM < best.distanceM) best = { player, distanceM };
-  }
-
-  await push(ref(db(), `${DB_PATHS.game(code)}/pings/log`), {
-    at: Date.now(),
-    by: hunterId,
-    lat: hunterPoint.lat,
-    lng: hunterPoint.lng,
-    hitId: best?.player.id ?? null,
-    distanceM: best ? Math.round(best.distanceM) : null,
+  if (!claim.committed) return;
+  await pushEvent(code, {
+    type: 'start',
+    text: 'Two phones found each other. Quick-time event!',
   });
+}
 
-  if (best) {
-    await eliminateRunner(code, best.player, 'ping', hunterId, best.distanceM);
-  } else {
+/** Records this player's QTE result. */
+export async function submitQteResult(
+  code: string,
+  playerId: string,
+  result: 'win' | 'lose',
+): Promise<void> {
+  await set(ref(db(), `${DB_PATHS.game(code)}/qte/results/${playerId}`), result);
+}
+
+/**
+ * Settles the QTE once both the Hunter and a Runner have a result. The Runner
+ * wins ties. If the Hunter wins, the Runner is eliminated.
+ */
+export async function resolveQte(code: string, game: Game): Promise<void> {
+  const qte = game.qte;
+  if (!qte || qte.resolved || !game.hunterId) return;
+  const results = qte.results ?? {};
+  const hunterResult = results[game.hunterId];
+  if (!hunterResult) return;
+
+  const runner = Object.values(game.players ?? {}).find(
+    (entry) => entry.role === 'runner' && entry.status === 'active' && results[entry.id],
+  );
+  if (!runner) return;
+  const runnerResult = results[runner.id];
+
+  const claim = await runTransaction(
+    ref(db(), `${DB_PATHS.game(code)}/qte/resolved`),
+    (current) => (current ? undefined : true),
+  );
+  if (!claim.committed) return;
+
+  if (runnerResult === 'win') {
     await pushEvent(code, {
-      type: 'elimination',
-      text: 'The Hunter pinged. Nothing in range.',
+      type: 'switch',
+      playerId: runner.id,
+      text: `${runner.name} won the quick-time event and slipped away.`,
     });
+  } else {
+    await eliminateRunner(code, runner, 'qte', game.hunterId);
   }
-
-  return {
-    hit: best?.player ?? null,
-    distanceM: best?.distanceM ?? null,
-    pingsLeft: Math.max(0, settings.pingCount - used),
-  };
+  await remove(ref(db(), `${DB_PATHS.game(code)}/qte`)).catch(() => undefined);
 }
 
 export async function joinTheHunt(code: string, playerId: string, name: string): Promise<void> {

@@ -10,7 +10,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GameMap, type MapMarker } from '../components/GameMap';
 import {
   Banner,
-  Button,
   Eyebrow,
   Muted,
   Pill,
@@ -21,19 +20,17 @@ import { useLeaveGame } from '../hooks/useLeaveGame';
 import { useNow } from '../hooks/useNow';
 import { usePlayerLocation } from '../hooks/usePlayerLocation';
 import { useProximityWatch } from '../hooks/useProximityWatch';
+import { useQte } from '../hooks/useQte';
+import { QteChallenge } from '../components/QteChallenge';
 import { useRouteGuard } from '../hooks/useRouteGuard';
 import { useStickyRegion } from '../hooks/useStickyRegion';
 import {
   broadcastFeed,
   eliminateRunner,
-  firePing,
-  type PingResult,
 } from '../lib/api';
-import { errorMessage, formatAge, formatClock } from '../lib/format';
+import { formatAge, formatClock } from '../lib/format';
 import { haversineMeters, regionFor, zoneFramePoints } from '../lib/geo';
-import { notify } from '../lib/notifications';
 import { useGame } from '../state/GameProvider';
-import { useSession } from '../state/SessionProvider';
 import { colors, radii, space } from '../theme';
 import type {
   FeedEntry,
@@ -56,7 +53,7 @@ export default function GameScreen() {
   }
 
   return player.role === 'hunter' ? (
-    <HunterView game={game} player={player} live={live} feed={feed} />
+    <HunterView game={game} player={player} feed={feed} />
   ) : (
     <RunnerView game={game} player={player} live={live} />
   );
@@ -111,6 +108,8 @@ function RunnerView({
     minutes: game.settings.proximityMinutes,
   });
 
+  const qte = useQte({ enabled: true, player });
+
   // The 10-minute report to the Hunter. First one goes out on arrival.
   useEffect(() => {
     if (!position) return;
@@ -147,11 +146,6 @@ function RunnerView({
   const remaining = Math.max(
     0,
     startedAt + game.settings.durationMinutes * 60_000 - now,
-  );
-
-  const pingsLeft = Math.max(
-    0,
-    game.settings.pingCount - (game.pings?.used ?? 0),
   );
 
   const confirmLeave = () => {
@@ -210,6 +204,16 @@ function RunnerView({
             />
           ) : null}
 
+          {qte.nearSeconds > 0 ? (
+            <Banner
+              tone="amber"
+              title="Nearby contact"
+              body={`Stay near for ${Math.max(0, 15 - qte.nearSeconds)} s to trigger a quick-time event.`}
+            />
+          ) : null}
+
+          {qte.error ? <Banner tone="danger" title="Bluetooth" body={qte.error} /> : null}
+
           {permission === 'denied' ? (
             <Banner
               tone="danger"
@@ -225,11 +229,12 @@ function RunnerView({
               value={boundary.outside ? 'No' : 'Yes'}
               tone={boundary.outside ? colors.accentText : colors.text}
             />
+            <Stat label="Last report" value={lastReportAt ? formatAge(lastReportAt, now) : '—'} />
             <Stat
-              label="Last report"
-              value={lastReportAt ? formatAge(lastReportAt, now) : '—'}
+              label="Nearby"
+              value={qte.nearSeconds > 0 ? `${qte.nearSeconds}s` : 'No'}
+              tone={qte.nearSeconds > 0 ? colors.accentText : colors.text}
             />
-            <Stat label="Hunter pings" value={`${pingsLeft} left`} />
           </View>
 
           <Muted style={styles.sheetNote}>
@@ -238,6 +243,11 @@ function RunnerView({
           </Muted>
         </View>
       </SafeAreaView>
+      {qte.active ? (
+        <QteChallenge
+          onResult={(result) => qte.submitResult(result)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -247,16 +257,14 @@ function RunnerView({
 function HunterView({
   game,
   player,
-  live,
   feed,
 }: {
   game: Game;
   player: Player;
-  live: Record<string, LiveLocation>;
   feed: Record<string, FeedEntry>;
 }) {
   const leave = useLeaveGame();
-  const { session } = useSession();
+  const qte = useQte({ enabled: true, player });
   const { position, error } = usePlayerLocation({
     code: game.code,
     playerId: player.id,
@@ -265,13 +273,7 @@ function HunterView({
     enabled: true,
   });
 
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<PingResult | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-
   const now = useNow(1000);
-  const pingsUsed = game.pings?.used ?? 0;
-  const pingsLeft = Math.max(0, game.settings.pingCount - pingsUsed);
 
   const runners = useMemo(
     () =>
@@ -323,58 +325,6 @@ function HunterView({
     startedAt + game.settings.durationMinutes * 60_000 - now,
   );
 
-  const doPing = async () => {
-    if (!position) {
-      setFailure('Waiting for your GPS fix.');
-      return;
-    }
-    setBusy(true);
-    setFailure(null);
-    setResult(null);
-    try {
-      const outcome = await firePing({
-        code: game.code,
-        hunterId: player.id,
-        hunterName: session.name || player.name,
-        position,
-        players: game.players ?? {},
-        live,
-        settings: game.settings,
-      });
-      setResult(outcome);
-      if (outcome.hit) {
-        void notify('Ping hit', `${outcome.hit.name} is out of the hunt.`);
-      } else {
-        void notify('Ping missed', 'Nothing was in range.');
-      }
-    } catch (caught) {
-      setFailure(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePing = () => {
-    if (pingsLeft <= 0) {
-      setFailure('No pings left. You have to hunt by proximity now.');
-      return;
-    }
-    if (!position) {
-      setFailure('Wait for a GPS fix before you ping.');
-      return;
-    }
-    Alert.alert(
-      'Fire a ping?',
-      `${pingsLeft} of ${game.settings.pingCount} left. Anyone within ${Math.round(
-        game.settings.pingRadiusM,
-      )} m is eliminated.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Ping', style: 'destructive', onPress: () => void doPing() },
-      ],
-    );
-  };
-
   const confirmLeave = () => {
     Alert.alert('Leave the hunt?', 'The hunt continues without you.', [
       { text: 'Stay', style: 'cancel' },
@@ -425,27 +375,27 @@ function HunterView({
         <View style={styles.spacer} />
 
         <View style={styles.sheet}>
-          {result ? (
+          {qte.nearSeconds > 0 ? (
             <Banner
-              tone={result.hit ? 'danger' : 'amber'}
-              title={result.hit ? `${result.hit.name} is out` : 'Ping missed'}
-              body={
-                result.hit
-                  ? `Caught at ${Math.round(result.distanceM ?? 0)} m. ${result.pingsLeft} pings left.`
-                  : `Nobody within ${Math.round(game.settings.pingRadiusM)} m. ${result.pingsLeft} pings left.`
-              }
+              tone="amber"
+              title="Nearby contact"
+              body={`Stay near for ${Math.max(0, 15 - qte.nearSeconds)} s to trigger a quick-time event.`}
             />
           ) : null}
-          {failure ? <Banner tone="amber" title="Hold on" body={failure} /> : null}
+          {qte.error ? <Banner tone="danger" title="Bluetooth" body={qte.error} /> : null}
           {error ? <Banner tone="danger" title="Location error" body={error} /> : null}
 
           <View style={styles.statsRow}>
-            <Stat label="Pings" value={`${pingsLeft}`} tone={colors.accentText} />
             <Stat
               label="Closest report"
               value={nearest ? `${Math.round(nearest.distanceM)} m` : '—'}
             />
             <Stat label="Runners" value={`${alive}`} />
+            <Stat
+              label="Nearby"
+              value={qte.nearSeconds > 0 ? `${qte.nearSeconds}s` : 'No'}
+              tone={qte.nearSeconds > 0 ? colors.accentText : colors.text}
+            />
           </View>
 
           <Eyebrow>Last reports</Eyebrow>
@@ -478,25 +428,18 @@ function HunterView({
             })
           )}
 
-          <Button
-            label={
-              pingsLeft > 0
-                ? `PING · ${pingsLeft} left`
-                : 'No pings left'
-            }
-            variant="danger"
-            onPress={handlePing}
-            loading={busy}
-            disabled={pingsLeft <= 0}
-          />
-
           <Muted style={styles.sheetNote}>
-            Runners report every {game.settings.broadcastMinutes} minutes. Close
-            contact for {game.settings.proximityMinutes} minutes makes their
-            phone warn them.
+            Runners report every {game.settings.broadcastMinutes} minutes. Stay
+            near a Runner for 15 seconds to start a quick-time event. Win it to
+            catch them.
           </Muted>
         </View>
       </SafeAreaView>
+      {qte.active ? (
+        <QteChallenge
+          onResult={(result) => qte.submitResult(result)}
+        />
+      ) : null}
     </View>
   );
 }
